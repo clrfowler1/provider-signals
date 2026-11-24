@@ -10,10 +10,10 @@
 
    sample: draws bios to label in strata (dictionary hits per signal, rarest
      first; then BROAD-only hits; then random), shuffles them, and writes a
-     blank sheet (.csv) plus a separate strata file, so you
+     blank sheet (.csv + formatted .xlsx) plus a separate strata file, so you
      label blind.
 
-   cv: builds grouped stratified folds, gets out-of-fold
+   cv: combines label files, builds grouped stratified folds, gets out-of-fold
      predictions from the dictionary and from TF-IDF + L1 logistic regression,
      and scores F1 per signal and macro with cluster-bootstrap CIs ->
      cv_results.csv, oof_predictions.csv, table2_rows.tex (Table 2).
@@ -154,12 +154,27 @@ def cmd_prevalence(args):
 
 #Step #2 : Sampling for Hand Labeling 
 
+#opens label file and returns the set of provider IDs (cleaned strings)
+def read_ids(path):
+    t = pd.read_excel(path, dtype=str) if str(path).lower().endswith((".xlsx", ".xls")) else pd.read_csv(path, dtype=str)
+    return set(t["provider_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True))
+
 #Draws bios to label and writes to blank labeling sheet (and a separate folder to record why each bio was picked)
 #I am blind to the reasoning while hand labeling the bios
 
 def cmd_sample(args):
-    df = pd.read_csv(args.profiles)
-    df = df[df["bio_words"] >= args.min_words].drop_duplicates("bio_hash").copy()       #keeps bios only if they reach the min_words requirement (default = 20 words), one row per distinct bio text
+    df = pd.read_csv(args.profiles, dtype={"provider_id": str})
+    df = df[df["bio_words"] >= args.min_words].copy()       #keeps bios only if they reach the min_words requirement (default = 20 words)
+    if args.exclude:
+        done = set().union(*(read_ids(p) for p in args.exclude))
+        hit = df["provider_id"].isin(done)
+        #excluding labeled bios/anyone sharing their bio text or group so no copy of a labeled bio can come back 
+        #in a later batch.
+        drop = hit | df["bio_hash"].isin(df.loc[hit, "bio_hash"]) | df["group_id"].isin(df.loc[hit, "group_id"])
+        print(f"Excluding {int(hit.sum())} already-labeled bios ({int(drop.sum())} profiles incl. copies and same-group profiles).")
+        df = df[~drop]
+        #one row per distinct bio text
+    df = df.drop_duplicates("bio_hash").copy()
     df["text"] = get_text(df, args.text)        #builds each bio's text and runs the signal dictionary on it
     preds = dict_frame(df["text"])
     any_dict = preds.sum(axis=1) > 0        ##any_dict means at least one signal was found
@@ -197,18 +212,46 @@ def cmd_sample(args):
         sheet["rationale_" + s] = ""
     sheet["notes"] = ""
     out = Path(args.out_dir)
-    sheet.to_csv(out / "labeling_sheet.csv", index=False)
+    sheet.to_csv(out / f"{args.name}.csv", index=False)     #.csv for documentation purposes
+    write_labeling_workbook(sheet, out / f"{args.name}.xlsx")   #.xlsx for me to actually label
     #Strata go in a separate file so I label without knowing why a bio was picked.
     pop = {f"dict_{s}": preds[s].mean() for s in SIGNALS}
     pop.update({"broad": broad.mean(), "random": 1.0})
     strata = pd.DataFrame({"provider_id": df.loc[picked, "provider_id"].values,
                            "stratum": [stratum[i] for i in picked]})
     strata["stratum_share_of_population"] = strata["stratum"].map(pop)      #adds each stratum's share of the whole pool (saved to the strata .csv below)
-    strata.to_csv(out / "sample_strata.csv", index=False)
+    strata_name = "sample_strata.csv" if args.name == "labeling_sheet" else f"{args.name}_strata.csv"
+    strata.to_csv(out / strata_name, index=False)
     #prints which text was used, how many bios came from each stratum, where the files are
     print(f"Text used: {'bio + other provider statements' if args.text == 'all' else 'bio only'}")
-    print(f"Wrote {len(sheet)} bios to {out / 'labeling_sheet.csv'}: " +
-          ", ".join(f"{k}={v}" for k, v in counts.items()))
+    print(f"Wrote {len(sheet)} bios: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+    print(f"  label in:   {out / (args.name + '.xlsx')}  (formatted for Excel)")
+    print(f"  clean copy: {out / (args.name + '.csv')}  (keep untouched; merge_labels.py uses it)")
+
+#Writes the .xlsx sheet (for hand labels) with all the necessary formatting
+def write_labeling_workbook(sheet, path):
+    #imports here so code (steps 1 and 3) can still run if user does not have openyxl
+    from openpyxl.styles import Alignment, Font
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
+    with pd.ExcelWriter(path, engine="openpyxl") as w:
+        sheet.to_excel(w, index=False, sheet_name="label")
+        ws = w.sheets["label"]
+        widths = {"provider_id": 12, "group_id": 9, "text": 95, "notes": 30}
+        for j, col in enumerate(sheet.columns, start=1):
+            letter = get_column_letter(j)
+            ws.column_dimensions[letter].width = widths.get(col, 9 if col in SIGNALS else 35)
+            ws.cell(row=1, column=j).font = Font(bold=True)
+        for row in ws.iter_rows(min_row=1, max_row=len(sheet) + 1):
+            for cell in row:
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.freeze_panes = "A2"
+        dv = DataValidation(type="list", formula1='"0,1"', allow_blank=True)
+        ws.add_data_validation(dv)
+        for s in SIGNALS:
+            letter = get_column_letter(list(sheet.columns).index(s) + 1)
+            dv.add(f"{letter}2:{letter}{len(sheet) + 1}")
+
 
 #Step 3 : Cross Validation
 
@@ -274,8 +317,12 @@ def cluster_bootstrap(Y, preds, groups, B, seed):
 
 #CV : Table 2
 #Scores both baselines on the labeled bios with grouped CV and bootstrapped CIs
-def cmd_cv(args):   #reads the label file
-    df = pd.read_csv(args.labels, dtype={s: "string" for s in SIGNALS})
+def cmd_cv(args):   #reads every label file and stacks them into 1 table
+    df = pd.concat([pd.read_csv(p, dtype={s: "string" for s in SIGNALS} | {"provider_id": str}) for p in args.labels],
+                   ignore_index=True)
+    if len(args.labels) > 1:    #if more than 1 file, keep 1 row / provider and print the total
+        df = df.drop_duplicates("provider_id", keep="last")
+        print(f"Combined {len(args.labels)} label files: {len(df)} bios")
     for s in SIGNALS:   #turns each label col into numbers
         df[s] = pd.to_numeric(df[s].str.strip(), errors="coerce")
     done = df[SIGNALS].notna().all(axis=1)  #drops NAs
@@ -342,6 +389,7 @@ def cmd_cv(args):   #reads the label file
     print(f"\nTable 2 rows written to {out / 'table2_rows.tex'}")
 
 #Sets up the 3 subcommands (prevalence, sample, cv) and their options
+#Creates OUT_DIR
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -358,13 +406,17 @@ def main():
     p2.add_argument("--broad", type=int, default=25)
     p2.add_argument("--min-words", type=int, default=20)
     p2.add_argument("--seed", type=int, default=2026)
+    p2.add_argument("--exclude", nargs="*", default=[],
+                    help="label files (csv or xlsx) whose provider_ids should not be drawn again")
+    p2.add_argument("--name", default="labeling_sheet", help="base name for the output files")
     p3 = sub.add_parser("cv")
-    p3.add_argument("labels")
+    p3.add_argument("labels", nargs="+", help="one or more labeled files; they are combined")
     p3.add_argument("out_dir")
     p3.add_argument("--folds", type=int, default=5)
     p3.add_argument("--boot", type=int, default=1000)
     p3.add_argument("--seed", type=int, default=2026)
     args = ap.parse_args()
+    Path(args.out_dir).mkdir(parents=True, exist_ok=True)
     {"prevalence": cmd_prevalence, "sample": cmd_sample, "cv": cmd_cv}[args.cmd](args)
 
 
