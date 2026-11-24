@@ -1,0 +1,161 @@
+%
+% File acl2020.tex
+%
+%% Based on the style files for ACL 2020, which were
+%% Based on the style files for ACL 2018, NAACL 2018/19, which were
+%% Based on the style files for ACL-2015, with some improvements
+%%  taken from the NAACL-2016 style
+%% Based on the style files for ACL-2014, which were, in turn,
+%% based on ACL-2013, ACL-2012, ACL-2011, ACL-2010, ACL-IJCNLP-2009,
+%% EACL-2009, IJCNLP-2008...
+%% Based on the style files for EACL 2006 by 
+%%e.agirre@ehu.es or Sergi.Balari@uab.es
+%% and that of ACL 08 by Joakim Nivre and Noah Smith
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[hyperref]{acl2020}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{times}
+\usepackage{latexsym}
+\renewcommand{\UrlFont}{\ttfamily\small}
+
+\usepackage{microtype}
+\usepackage{xcolor}
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+\aclfinalcopy % Uncomment this line for the final submission
+
+
+\newcommand\BibTeX{B\textsc{ib}\TeX}
+
+
+\title{Detecting Affirming-Care and Fee Signals in Mental Health Provider Bios\\
+\large Milestone Report}
+
+\author{Charlotte Fowler \\
+  Tulane University / New Orleans, LA \\
+  \texttt{cfowler4@tulane.edu}}
+
+\begin{document}
+\maketitle
+
+\section{Problem Overview}
+\label{sec:problem}
+
+This project aims to analyze the free-response text $x$ that a mental health provider writes for their Psychology Today profile. This text often takes the form of a personal statement and short notes added to other sections of the profile (such as the fee section). Several signals can be communicated through these bios, including the three considered in this paper: LGBTQ-affirming, transgender-specific, and sliding scale/low cost. The task is to predict a label vector $y \in \{0,1\}^3$, one binary label per signal. One bio can produce any combination of these three signals, or none at all. Thus, this is a multi-label classification task with labels defined by a written codebook:
+
+\begin{itemize}
+  \setlength\itemsep{0pt}
+  \item \textbf{LGBTQ-Affirming}: the bio names LGBTQ+ people / identities as clients the provider serves, specializes in, or affirms. Generic welcoming language that names no identity (``all are welcome'') is classified as negative.
+  \item \textbf{Transgender-Specific}: the bio names transgender, nonbinary, or gender-diverse clients, or gender-affirming services such as support letters for medical transition. Because trans people are part of the LGBTQ+ community, every trans-specific positive is also LGBTQ-affirming.
+  \item \textbf{Sliding Scale / Low Cost}: the bio states a sliding scale, reduced fee, pro bono slots, or income-based rates.
+\end{itemize}
+
+A label is positive only when the bio text states the signal. The profiles also contain checkbox fields related to these signals, but these are kept separate as a check (Section~\ref{sec:results}).
+
+This is the pilot for a larger study that will link each bio to how its provider answered a randomized audit of appointment requests \citep{fumarco2024}, to test whether what providers advertise predicts how they treat transgender patients. That test needs accurate measures of the bios, so the pilot asks the prior question: can these signals be detected reliably, and which method does it best? The task is difficult because the signals are short and rare, range from explicit (``specializing in gender-affirming care'') to vague (``an inclusive space''), and are prone to errors around negation.
+
+\section{Data}
+\label{sec:data}
+
+\paragraph{Source and Parsing.} The data are 6,379 saved pages of public Psychology Today profiles, collected by Tulane's Discrimination, Disparities, and Data Lab (D3L) during its audit of access to mental health care. The sample covers all 50 states and DC. Each saved page is a search-results page that also contains the full profiles of the neighboring providers in the results, so a BeautifulSoup script reads only the target's profile panel and checks its name against the page title. It then extracts the bio, the checkbox fields (specialties, communities served, sliding-scale fees), pronouns, and location. Of the 6,379 pages, 5,835 contain the target profile. The other 544, spread across 142 searches (21 of which lost all eight pages), were saved without a profile open. These pages are currently excluded. After removing 3 duplicates, 5,823 of 5,832 providers are left with a bio. The median personal statement is 177 words (interquartile range 145--198), and 73\% of providers also add notes in other sections. Only 24 bios are exact copies. Profiles that share identical bio text or a phone number form 5,816 provider groups, and all splits keep groups together so copied text never crosses from training to testing.
+
+\paragraph{Labels.} I hand-label bios using the codebook and, for each positive label, highlight the sentence that justifies it (its \emph{rationale}). Because positive bios are rare (Section~\ref{sec:results}), the sample takes up to 12 bios that the dictionary flags for each signal, 25 that match only more vague terms such as ``affirming'' or ``afford'' (boundary cases the dictionary misses), and the rest at random. I have labeled 100 bios so far (30 LGBTQ-affirming, 17 transgender-specific, and 21 sliding-scale positives), with a goal of 300. The labeling process prompted several codebook revisions: a rationale is the shortest exact phrase that justifies the label; gender identity named as a focus of treatment counts as transgender-specific; and an acronym such as ``LGBTQ'' alone counts as LGBTQ-affirming but not transgender-specific. Because I am working alone, I will measure label quality as consistency. I will relabel a random 100 bios two weeks after the first pass, blind to my first labels, and report Cohen's $\kappa$ per signal.
+
+\section{Methods}
+\label{sec:method}
+
+I compare four approaches.
+
+\paragraph{Keyword Dictionary (baseline).} Hand-built phrase lists for each signal (e.g., ``gender-affirming,'' ``nonbinary,'' ``sliding scale''). A bio gets a signal if a phrase appears, unless a negation (``not,'' ``don't,'' ``without'') comes within the 3 words before it.
+
+\paragraph{TF-IDF with Logistic Regression (baseline).} Unigram and bigram TF-IDF features, with a separate class-weighted logistic regression for each signal (scikit-learn; \citealp{pedregosa2011}). With 80 training bios and thousands of features, the default L2 penalty predicted almost no positives. Thus, I use an L1 penalty which keeps only a few terms, with its strength chosen by 3-fold cross-validation inside each training fold. It sees words but not context, so phrases like ``not LGBTQ-affirming'' and ``LGBTQ-affirming'' look nearly alike.
+
+\paragraph{Fine-tuned Transformers \textit{(main model, not yet tested)}.} DistilBERT \citep{sanh2019} and RoBERTa \citep{liu2019}, fine-tuned with Hugging Face Transformers \citep{wolf2020} and one sigmoid output per signal. Bios are short (no more than 403 words), so almost all fit within the models' 512-token limit. The few longer bios will be truncated.
+
+\paragraph{LLM Baseline \textit{(my next step)}.} An instruction-tuned large language model will need no training labels. It will receive the codebook's 3 definitions and 1 bio and return a 0/1 label for each signal, along with the phrase supporting each positive, at temperature 0. I will run it zero-shot on all labeled bios and few-shot with 6 examples drawn only from the training folds, and score it on the same splits as the other models. This method will also have the added benefit of testing my individual label quality against an outside source \citep{gilardi2023}.
+
+\paragraph{Variations.} (1) \emph{Class-Weighted Loss and Per-Signal Thresholds}: errors on rare positives are up-weighted in the loss, and each signal's threshold is tuned on validation data to maximize its F1 instead of fixed at 0.5. (2) \emph{Rationale Augmentation}: each highlighted rationale is added to the training data as an extra positive example, showing the model where the signal sits and adding rare signal examples without having to label more bios \citep{zaidan2007,skeen-button}. (3) \emph{A stress-test suite} of edited bios that each test one behavior (negation, hedging, a signal buried in a long bio, a swapped population, etc.), following CheckList \citep{ribeiro2020}.
+
+\paragraph{Evaluation.} I report precision, recall, and F1 for each signal, plus macro-F1 so that rare signals count equally. All are calculated on the same practice-grouped splits, with 95\% confidence intervals from a bootstrap that resamples practices. The dictionary, TF-IDF, and LLM models are the baselines. I also categorize every test set error, and the web demo will highlight the words behind each prediction with LIME \citep{ribeiro2016}.
+
+\section{Preliminary Results}
+\label{sec:results}
+
+\paragraph{Prevalence and the Checkboxes.} Table~\ref{tab:prevalence} runs the keyword dictionary over all 5,823 bios and compares it with the profiles' checkboxes. The checkboxes are common, and written statements are rare. Half of providers check an LGBTQ-affirming option, but only 14\% of them say anything LGBTQ-related in their bio. The gap is even wider for transgender care (6\%) and sliding-scale fees (10\%). The checkboxes and the bios therefore measure different things, which is why labels come from the text. Including the notes outside the personal statement matters most for fees. Sliding-scale mentions rise from 0.7\% of personal statements alone to 5.0\% of bios because many providers reserve talk of fees for the designated fees section of the profile. These are dictionary counts that will be checked against the hand labels, but they show how rare positive bios are, especially for transgender care (2.0\%). This scarcity is why the labeling sample oversamples dictionary matches.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Signal & Bio Match & Tagged & Tagged \& Bio \\
+\midrule
+LGBTQ-Affirming & 7.5\% & 49.9\% & 14.3\% \\
+Trans-Specific  & 2.0\% & 31.9\% & 5.7\% \\
+Sliding Scale   & 5.0\% & 42.7\% & 9.7\% \\
+\bottomrule
+\end{tabular}
+\caption{Share of all parsed profiles whose bio matches the keyword dictionary, whose profile has the matching structured tag, and, among tagged profiles, whose bio also matches.}
+\label{tab:prevalence}
+\end{table}
+
+\paragraph{Baselines.} Table~\ref{tab:baselines} compares the 2 baselines with 5-fold cross-validation grouped by practice on the 100 labeled bios I have thus far. The keyword dictionary is strong (macro-F1 = 0.93) and never fires falsely. However, it does miss misspellings and paraphrases such as ``LGBQT+,'' ``LBGTQ,'' ``sliding fee scale,'' and ``happy to work with you to keep your therapy affordable.'' TF-IDF with logistic regression performs worse (macro-F1 = 0.85), mostly on LGBTQ-affirming care. Two caveats temper the dictionary's lead. First, the labeling sample oversampled dictionary matches, which inflates the dictionary's recall. Second, I wrote both the dictionary and the codebook, so the labels share its vocabulary. The confidence intervals are wide, and the test for the LLM and the transformers will be whether they can recover the paraphrases the dictionary misses without losing its precision.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+Signal & Model & P & R & F1 [95\% CI] \\
+\midrule
+LGBTQ-aff. & Dictionary & 1.00 & 0.80 & 0.89 [0.78, 0.97] \\
+ & TF-IDF & 0.84 & 0.70 & 0.76 [0.63, 0.88] \\
+Trans-Spec. & Dictionary & 1.00 & 0.94 & 0.97 [0.90, 1.00] \\
+ & TF-IDF & 0.93 & 0.82 & 0.88 [0.72, 0.98] \\
+Sliding & Dictionary & 1.00 & 0.86 & 0.92 [0.82, 1.00] \\
+ & TF-IDF & 0.95 & 0.86 & 0.90 [0.78, 0.98] \\
+\midrule
+Macro & Dictionary & & & 0.93 [0.87, 0.97] \\
+ & TF-IDF & & & 0.85 [0.75, 0.91] \\
+\bottomrule
+\end{tabular}
+\caption{Baselines on the labeled bios: precision, recall, and F1 from 5-fold cross-validation grouped by practice. Brackets give 95\% bootstrap intervals over practices.}
+\label{tab:baselines}
+\end{table}
+
+\section{Related Work}
+\label{sec:related}
+
+\citet{kugelmass2016} audited psychotherapists and found that callers' race and class shaped who was offered an appointment. Such audits measure how providers treat patients, while my project measures what providers claim about whom they serve.
+
+\citet{fumarco2024} sent appointment requests to mental health providers on Psychology Today, varying the requester's gender identity, race, and ethnicity. My profiles come from this audit. The full study will link my labels to its outcomes, but this course project uses none.
+
+\citet{skeen-button} pre-register fine-tuning BERT with rationale augmentation to detect subtle discrimination in providers' replies to the same audit. I apply similar methods to a different text (public bios), written before any contact with a patient.
+
+\citet{zaidan2007} had annotators mark the passages justifying each label and used these rationales to classify text well with few labeled documents. I use rationales more simply, as extra positive examples, because labels are scarce.
+
+\citet{card2022} fine-tuned RoBERTa on hand-labeled passages and validated it before using it to measure 140 years of immigration framing in congressional speeches. My project follows the same sequence of passing hand labels into a validated classifier to calculate a specific measure, only on a smaller scale.
+
+\citet{ribeiro2020} showed that held-out accuracy hides systematic failures and proposed behavioral tests such as negation checks. My stress-test suite will adapt these tests to the ways provider bios can mislead a classifier.
+
+\section{Division of Labor}
+
+I am working alone and am responsible for parsing, constructing the codebook and labeling, running the models, evaluating performance metrics, presenting the web demo, and writing the report. The lab's principal investigator, Dr. Patrick Button, provided access to the data.
+
+\section{Timeline}
+
+\begin{itemize}
+  \setlength\itemsep{0pt}
+  \item \textbf{By November\ 18:} label 300 bios; revise the codebook.
+  \item \textbf{By November\ 22:} LLM baseline, zero-shot and few-shot.
+  \item \textbf{By November\ 25:} fine-tune DistilBERT and RoBERTa with weighted loss, tuned thresholds, and rationale augmentation.
+  \item \textbf{By November\ 27:} relabel 100 bios, at least 2 weeks after the first pass; compute Cohen's $\kappa$.
+  \item \textbf{By November\ 30:} stress tests, error analysis, learning curve, and the Flask demo with LIME.
+  \item \textbf{By December\ 8:} final report.
+\end{itemize}
+
+\bibliography{references}
+\bibliographystyle{acl_natbib}
+
+\end{document}
