@@ -75,12 +75,12 @@ NEGATIONS = {"not", "no", "never", "without", "don't", "dont", "doesn't", "doesn
 NEG_WINDOW = 3 
 
 #Tests negations. If a negated case is found, returns True
+#curly apostrophes are straightened first so "don’t" counts the same as "don't"
 def negated(text, start):
-    before = re.findall(r"[\w']+", text[:start].lower())[-NEG_WINDOW:]
+    before = re.findall(r"[\w']+", text[:start].lower().replace("\u2019", "'"))[-NEG_WINDOW:]
     return any(w in NEGATIONS or w.endswith("n't") for w in before)
 
 
-##RETURN HERE TO DEAL WITH LABELLING DISCREPANCY##
 
 
 #Runs the signal dictionary on one case and returns {signal: 0/1}
@@ -91,6 +91,8 @@ def dict_predict(text):
     for s, pats in COMPILED.items():
         out[s] = int(any(not negated(text, m.start())
                          for p in pats for m in p.finditer(text)))
+    if out["trans_specific"]:   #codebook rule: trans = 1 means lgbtq = 1
+        out["lgbtq_affirming"] = 1
     return out
 
 #For every bio, return a row that predicts 0/1 for each signal
@@ -270,7 +272,7 @@ def make_folds(y_strat, groups, k, seed):
 #OOF initialized to all 0's. For each fold : 
     #1) fits TF-IDF on the training bios, turns training/test bios into features
     #2) fits a classifier on training rows to predict testing rows for each signal
-def tfidf_oof(texts, Y, folds):
+def tfidf_oof(texts, Y, folds, seed):
     oof = np.zeros_like(Y)
     #TF-IDF features (single/two word phrases) -> must appear in at least 2 bios with log scaled counts
     for tr, te in folds:
@@ -285,12 +287,13 @@ def tfidf_oof(texts, Y, folds):
             #With about 100 bios and thousands of TF-IDF features, the default L2 penalty predicts almost no positives.
             #So, L1 penalty is used to keep a handful of terms, with its strength is chosen by 3-fold CV inside the training fold only.
             if Y[tr, j].sum() >= 3:
-                #RETURN HERE AND SET SEED!!!!#
                 #Tries different C values (smaller = larger penalty, fewer terms kept) and keeps the one with the highest F1
                 clf = LogisticRegressionCV(Cs=[0.1, 1, 10, 100], penalty="l1", solver="liblinear",
-                                           cv=3, scoring="f1", class_weight="balanced", max_iter=5000)
+                                           cv=3, scoring="f1", class_weight="balanced", max_iter=5000,
+                                           random_state=seed)     #random_state=seed so results are the same every run
             else:
-                clf = LogisticRegression(penalty="l1", solver="liblinear", C=10, class_weight="balanced")
+                clf = LogisticRegression(penalty="l1", solver="liblinear", C=10, class_weight="balanced",
+                                         random_state=seed)
             clf.fit(Xtr, Y[tr, j])
             oof[te, j] = clf.predict(Xte)
     return oof
@@ -341,7 +344,7 @@ def cmd_cv(args):   #reads every label file and stacks them into 1 table
     #no training for dictionary, but TF-IDF predictions are out-of-fold
     preds = {
         "Dict.": dict_frame(df[textcol])[SIGNALS].to_numpy(),
-        "TF-IDF": tfidf_oof(texts, Y, folds),
+        "TF-IDF": tfidf_oof(texts, Y, folds, args.seed),
     }
     rows = []       #for each model, store boostrap CIs, and a row of results per signal (n, positives, precision, recall, F1, CI)
                     #plus one macro row (mean F1 and its CI)
