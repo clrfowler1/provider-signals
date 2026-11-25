@@ -35,8 +35,9 @@ SIGNALS = ["lgbtq_affirming", "trans_specific", "sliding_scale"]
 COLUMNS = ["provider_id", "group_id", "text"] + SIGNALS + ["rationale_" + s for s in SIGNALS] + ["notes"]
 EMPTY = {"", "N/A", "n/a", "NA"}
 
-#trims a run of whitespace to a single space and sets to lowercase
+#trims a run of whitespace to a single space and sets to lowercase, deals with different apostrophe types
 def squash(s):
+    s = s.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     return re.sub(r"\s+", " ", s).strip().lower()
 
 #trims whitespace and drops the '.0' that Excel adds when it treats ID's like numbers instead of labels
