@@ -1,0 +1,28 @@
+{
+  "ollama_version": "0.40.18",
+  "model": "gemma3:12b",
+  "digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+  "mode": "cv",
+  "label_files": [
+    "labeled.csv",
+    "labeled_batch2.csv"
+  ],
+  "test_file": null,
+  "n_bios": 300,
+  "folds": 5,
+  "seed": 2026,
+  "shots": [
+    0,
+    6
+  ],
+  "options": {
+    "temperature": 0,
+    "seed": 2026,
+    "num_ctx": 8192,
+    "num_predict": 400
+  },
+  "max_example_words": 300,
+  "codebook_sha256": "9d7f31512ad362cc",
+  "system_prompt_sha256": "0967877dc0ec0299",
+  "started": "2026-11-26T00:59:57+00:00"
+}
