@@ -24,7 +24,7 @@ Predictions and evidence phrases contain bio text, so they stay in `~/nlp-data/r
 
 Against the labels before the audit, macro F1 was 0.92 (0-shot) and 0.89 (6-shot). The worked examples did not help.
 
-**Error analysis (0-shot, before the audit).** Most errors were 15 trans misses and 13 sliding-scale false positives. Of these 28:
+**Error analysis (0-shot, before the audit).** Of the model's 32 errors, 28 were 15 trans misses and 13 sliding-scale false positives. Of these 28:
 
 - 17 fell on two codebook rules: gender named in a welcome or diversity list (8 trans misses) and promises of affordability with no reduced fee (9 sliding false positives). On both, the model's answer matches the version 1 codebook, which version 2 reversed.
 - 6 were plain misses: gender identity as a concern treated (4 trans) and a free consultation read as a sliding scale (2 sliding).
