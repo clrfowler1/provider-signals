@@ -1,0 +1,60 @@
+# LLM prompt log
+
+Runs of `scripts/llm_baseline.py` on a free Colab T4 GPU through Ollama, using `notebooks/llm_baseline_colab.ipynb`. Model `gemma3:12b`, temperature 0, seed 2026, the same 5 grouped folds as `baselines.py cv`.
+
+This folder keeps each run's exact prompt and settings:
+
+- `llm_<model>[-v2]_system_prompt.txt`: the instructions the model was given
+- `llm_<model>[-v2]_cv_run_info.json`: model digest, Ollama version, options, and hashes of the codebook text and prompt
+
+Predictions and evidence phrases contain bio text, so they stay in `~/nlp-data/results/` and out of the repo.
+
+## v1 (November 25, 2026)
+
+**Prompt.** The "What you label" and "The three signals" sections of `codebook.md`, the negation and training rules, and the answer format: for each signal, the exact phrase from the text that justifies it and a 0/1 label.
+
+**Settings.** Zero-shot and 6-shot. The 6 worked examples for each fold come from the other folds only: 1 trans positive, 1 LGBTQ-only positive, 1 sliding-scale positive and 3 bios negative on all three, all at most 300 words.
+
+**Results on batches 1 and 2** (300 bios; F1 with 95% cluster-bootstrap CI; scored against the labels after the November 25 audit):
+
+| Setting | LGBTQ | Trans | Sliding | Macro |
+|---|---|---|---|---|
+| 0-shot | 0.99 [0.97, 1.00] | 0.88 [0.81, 0.94] | 0.92 [0.87, 0.96] | 0.93 [0.90, 0.96] |
+| 6-shot | 0.96 [0.93, 0.99] | 0.86 [0.79, 0.92] | 0.87 [0.81, 0.92] | 0.90 [0.86, 0.93] |
+
+Against the labels before the audit, macro F1 was 0.92 (0-shot) and 0.89 (6-shot). The worked examples did not help.
+
+**Error analysis (0-shot, before the audit).** Most errors were 15 trans misses and 13 sliding-scale false positives. Of these 28:
+
+- 17 fell on two codebook rules: gender named in a welcome or diversity list (8 trans misses) and promises of affordability with no reduced fee (9 sliding false positives). On both, the model's answer matches the version 1 codebook, which version 2 reversed.
+- 6 were plain misses: gender identity as a concern treated (4 trans) and a free consultation read as a sliding scale (2 sliding).
+- 5 pointed to labeling errors, which led to the label audit below.
+
+**Label audit.** Every label in batches 1 and 2 was rechecked against the trans and sliding-scale rules across all 300 bios, not only where a model disagreed. See the November 25 entry under Revisions in `codebook.md`. All models were rescored against the corrected labels.
+
+## v2 (November 25, 2026)
+
+**Change.** v1 plus a short reminder block restating four codebook rules:
+
+- gender named in a welcome list → trans = 1;
+- gender identity as a concern treated → trans = 1;
+- an acronym alone → trans = 0;
+- affordability, free consultations or payment plans with no reduction → sliding scale = 0.
+
+The quoted examples in the reminders come from the codebook, not from bios. The prompt also includes the codebook's new November 25 rule on another clinician's sliding scale.
+
+**Settings.** Zero-shot only, since the worked examples did not help in v1.
+
+**Results on batches 1 and 2** (scored against the labels after the audit):
+
+| Setting | LGBTQ | Trans | Sliding | Macro |
+|---|---|---|---|---|
+| 0-shot | 1.00 [0.98, 1.00] | 0.96 [0.92, 0.99] | 0.94 [0.90, 0.98] | 0.97 [0.95, 0.98] |
+
+Trans recall rose from 0.80 to 0.95 (57 of 60 positives) with precision 0.97. Sliding-scale precision rose from 0.85 to 0.89; about 8 false positives remain. The evidence phrase was found word for word in 96–97% of the model's positives.
+
+**Caveat.** v2 was written after seeing v1's errors on batches 1 and 2, so its cross-validation scores on them are optimistic, as the dictionary's are. Batch 3 is the fair test.
+
+## Choice for batch 3
+
+v2 zero-shot, chosen because it scored best on batches 1 and 2 (macro F1 0.97, against 0.93 for v1). Frozen on November 25 with the git tag `llm-frozen`, with no further prompt changes before batch 3 is scored. Because v2 was revised after seeing errors on these bios, its batch 1–2 scores are an upper bound; batch 3 gives the fair estimate.
