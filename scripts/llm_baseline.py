@@ -2,12 +2,12 @@
 
 Usage:
     python llm_baseline.py run LABELED.csv [LABELED2.csv ...] OUT_DIR
-                               [--model gemma3:12b] [--shots 0 6] [--codebook codebook.md]
+                               [--model gemma3:12b] [--prompt v1] [--shots 0 6] [--codebook codebook.md]
                                [--test SHEET.csv] [--limit N] [--folds 5] [--seed 2026]
                                [--num-ctx 8192] [--max-example-words 300]
                                [--host http://localhost:11434]
     python llm_baseline.py score LABELED.csv [LABELED2.csv ...] OUT_DIR
-                                 [--model gemma3:12b] [--shots 0 6] [--folds 5] [--seed 2026]
+                                 [--model gemma3:12b] [--prompt v1] [--shots 0 6] [--folds 5] [--seed 2026]
                                  [--boot 1000]
 
 run (cross-validation)
@@ -26,6 +26,11 @@ The model is given the "What you label" and "The three signals" sections of code
 answers in JSON: for each signal, the exact phrase from the text and a 0/1 label. Temperature
 is 0 and the seed is fixed. As in the dictionary, trans = 1 sets LGBTQ = 1 (the model's own
 answer is kept in the raw_ columns).
+
+--prompt v2 adds a short reminder of four codebook rules the v1 prompt got wrong most often on
+batches 1 and 2 (gender in a welcome list, gender identity as a concern, acronym alone, and
+affordability without a reduced fee). Its files and results are named with "-v2", so v1 and v2
+runs never mix.
 
 Predictions are saved as each bio finishes. If a run stops, start it again with the same
 arguments and it picks up where it left off.
@@ -57,6 +62,12 @@ The codebook mentions notes (e.g. note `generic-welcome`); ignore them. For each
 "evidence": the shortest exact phrase from the text that justifies a 1, copied word for word (several pieces
 separated by " | "), or "N/A" for a 0; then "label": 1 or 0. Answer with JSON only."""
 
+REMINDERS = """Rules that are easy to get wrong (all from the codebook above):
+- Gender named in a list of clients the provider welcomes or serves, in any wording ("all gender identities", "people of all genders", "diversity of sexual orientation, gender and ethnicity") -> trans_specific = 1 and lgbtq_affirming = 1, even when trans people are not named.
+- Gender identity as a concern the provider treats ("gender identity issues") -> trans_specific = 1.
+- An LGBTQ+ acronym alone ("LGBTQ community", "LGBTQI2S+") -> lgbtq_affirming = 1 but trans_specific = 0.
+- sliding_scale = 1 only when this provider offers a reduced or adjustable fee. A promise to keep therapy affordable, lower rates for everyone, a free consultation, payment options or a payment plan with no reduction -> sliding_scale = 0."""
+
 SCHEMA = {
     "type": "object",
     "properties": {s: {"type": "object",
@@ -65,6 +76,16 @@ SCHEMA = {
                        "required": ["evidence", "label"]} for s in SIGNALS},
     "required": SIGNALS,
 }
+
+
+def build_system(codebook, prompt):
+    """v1: the codebook sections and the output instructions. v2: the same, with REMINDERS added
+    before the output instructions."""
+    system = SYSTEM.format(codebook=codebook)
+    if prompt == "v2":
+        marker = "\n\nThe codebook mentions notes"
+        system = system.replace(marker, "\n\n" + REMINDERS + marker, 1)
+    return system
 
 
 def load_labels(paths):
@@ -179,6 +200,11 @@ def tag(model):
     return re.sub(r"[^\w.]+", "-", model)
 
 
+def run_name(args):
+    """Start of every output file name: the model, plus -v2 for the v2 prompt."""
+    return tag(args.model) + ("" if args.prompt == "v1" else "-" + args.prompt)
+
+
 def sha(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
 
@@ -186,7 +212,7 @@ def sha(s):
 def cmd_run(args):
     labeled = load_labels(args.labels)
     codebook = codebook_text(args.codebook)
-    system = SYSTEM.format(codebook=codebook)
+    system = build_system(codebook, args.prompt)
     host = args.host.rstrip("/")
     info = model_info(host, args.model)
     out = Path(args.out_dir)
@@ -201,18 +227,18 @@ def cmd_run(args):
         plan, mode = [(f, labeled.iloc[tr], labeled.iloc[te]) for f, (tr, te) in enumerate(folds)], "cv"
     options = {"temperature": 0, "seed": args.seed, "num_ctx": args.num_ctx, "num_predict": 400}
 
-    run_info = info | {"mode": mode, "label_files": [Path(p).name for p in args.labels],
+    run_info = info | {"prompt": args.prompt, "mode": mode, "label_files": [Path(p).name for p in args.labels],
                        "test_file": Path(args.test).name if args.test else None,
                        "n_bios": int(sum(len(te) for _, _, te in plan)), "folds": len(plan),
                        "seed": args.seed, "shots": args.shots, "options": options,
                        "max_example_words": args.max_example_words,
                        "codebook_sha256": sha(codebook), "system_prompt_sha256": sha(system),
                        "started": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    (out / f"llm_{tag(args.model)}_{mode}_run_info.json").write_text(json.dumps(run_info, indent=2))
-    (out / f"llm_{tag(args.model)}_system_prompt.txt").write_text(system, encoding="utf-8")
+    (out / f"llm_{run_name(args)}_{mode}_run_info.json").write_text(json.dumps(run_info, indent=2))
+    (out / f"llm_{run_name(args)}_system_prompt.txt").write_text(system, encoding="utf-8")
 
     for k in args.shots:
-        path = out / f"llm_{tag(args.model)}_{k}shot_{mode}.csv"
+        path = out / f"llm_{run_name(args)}_{k}shot_{mode}.csv"
         done = set(pd.read_csv(path, dtype={"provider_id": str})["provider_id"]) if path.exists() else set()
         todo = sum(int((~te["provider_id"].isin(done)).sum()) for _, _, te in plan)
         if args.limit is not None:
@@ -258,7 +284,7 @@ def cmd_run(args):
                     each = (time.time() - t0) / n
                     print(f"  {n}/{todo} bios, {each:.1f}s each, about {each * (todo - n) / 60:.0f} min left")
         if k:
-            pd.DataFrame(examples).to_csv(out / f"llm_{tag(args.model)}_{k}shot_{mode}_examples.csv", index=False)
+            pd.DataFrame(examples).to_csv(out / f"llm_{run_name(args)}_{k}shot_{mode}_examples.csv", index=False)
     print("Done. Nothing printed here contains bio text; the output files do, so keep them out of the repo.")
 
 
@@ -278,7 +304,7 @@ def cmd_score(args):
     out = Path(args.out_dir)
     rows, oof, notes = [], df[["provider_id"] + SIGNALS].copy(), []
     for k in args.shots:
-        path = out / f"llm_{tag(args.model)}_{k}shot_cv.csv"
+        path = out / f"llm_{run_name(args)}_{k}shot_cv.csv"
         pred = pd.read_csv(path, dtype={"provider_id": str}).drop_duplicates("provider_id", keep="last")
         pred = pred.set_index("provider_id")
         missing = int((~df["provider_id"].isin(pred.index)).sum())
@@ -287,7 +313,7 @@ def cmd_score(args):
         pred = pred.loc[df["provider_id"]]
         failed = int((pred["parsed"] == 0).sum())
         P = pred[SIGNALS].fillna(0).astype(int).to_numpy()
-        model = f"LLM-{k}shot"
+        model = f"LLM-{k}shot" if args.prompt == "v1" else f"LLM-{args.prompt}-{k}shot"
         ci = cluster_bootstrap(Y, P, groups, args.boot, args.seed)
         per_f1 = []
         for j, s in enumerate(SIGNALS):
@@ -305,8 +331,8 @@ def cmd_score(args):
         if failed:
             notes.append(f"{model}: {failed} answers couldn't be read and were scored as all 0")
     res = pd.DataFrame(rows)
-    res.round(3).to_csv(out / f"llm_{tag(args.model)}_cv_results.csv", index=False)
-    oof.to_csv(out / f"llm_{tag(args.model)}_oof_predictions.csv", index=False)
+    res.round(3).to_csv(out / f"llm_{run_name(args)}_cv_results.csv", index=False)
+    oof.to_csv(out / f"llm_{run_name(args)}_oof_predictions.csv", index=False)
 
     names = {"lgbtq_affirming": "LGBTQ-aff.", "trans_specific": "Trans-spec.",
              "sliding_scale": "Sliding", "macro": "Macro"}
@@ -320,12 +346,12 @@ def cmd_score(args):
             else:
                 lines.append(f"{label} & {model} & {r.precision:.2f} & {r.recall:.2f} & "
                              f"{r.f1:.2f} [{r.f1_lo:.2f}, {r.f1_hi:.2f}] \\\\")
-    (out / f"llm_{tag(args.model)}_table2_rows.tex").write_text("\n".join(lines) + "\n")
+    (out / f"llm_{run_name(args)}_table2_rows.tex").write_text("\n".join(lines) + "\n")
 
     print(f"{len(df)} labeled bios, model {args.model}")
     print(res.round(2).to_string(index=False))
     print("\n" + "\n".join(notes))
-    print(f"\nWrote llm_{tag(args.model)}_cv_results.csv, _oof_predictions.csv and _table2_rows.tex to {out}")
+    print(f"\nWrote llm_{run_name(args)}_cv_results.csv, _oof_predictions.csv and _table2_rows.tex to {out}")
 
 
 def main():
@@ -336,6 +362,7 @@ def main():
         p.add_argument("labels", nargs="+", help="labeled files from merge_labels.py; they are combined")
         p.add_argument("out_dir")
         p.add_argument("--model", default="gemma3:12b")
+        p.add_argument("--prompt", choices=["v1", "v2"], default="v1")
         p.add_argument("--shots", type=int, nargs="+", default=[0, 6])
         p.add_argument("--folds", type=int, default=5)
         p.add_argument("--seed", type=int, default=2026)
