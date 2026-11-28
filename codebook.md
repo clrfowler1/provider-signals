@@ -1,6 +1,6 @@
 # Codebook v2: Provider Signals
 
-Version 2, November 24, 2026, revised November 25 (version 1: November 11, 2026). Revise as you label: add each new rule under **Revisions** with the date. Don't silently change rules you've already applied; when a rule changes, recode the bios already labeled and say so under Revisions.
+Version 2, November 24, 2026, revised November 25 and November 28 (version 1: November 11, 2026). Revise as you label: add each new rule under **Revisions** with the date. Don't silently change rules you've already applied; when a rule changes, recode the bios already labeled and say so under Revisions.
 
 ## What you label
 
@@ -20,6 +20,7 @@ Label the `text` column only: the personal statement plus the provider's own not
 -   The provider's own identity: "As a queer therapist", "as a member of the LGBTQIA community" → 1; note `provider-identity`
 -   "All are welcome" / "an inclusive space" / "affirming of all identities" (no orientation or gender named) → 0; note `generic-welcome`
 -   "Clients from all walks of life" / "diverse populations" / "culturally sensitive" (no orientation or gender named) → 0; note `generic-diversity`
+-  Gender named only in a general statement about who can be affected, not about the clients the provider welcomes or serves ("anyone can struggle with their mental health, regardless of gender or age") → 0
 -   "Identity issues" / "exploring their identities" (no orientation or gender named) → 0; note `generic-identity`
 -   "Sexuality" alone as a specialty or focus area ("I specialize in anxiety, trauma, sexuality") → 0; note `generic-sexuality`
 -   Any bio coded 1 for `trans_specific` → also 1 here (trans people are part of LGBTQ+)
@@ -32,6 +33,7 @@ Label the `text` column only: the personal statement plus the provider's own not
 -   "I write letters of support for gender-affirming surgery" → 1
 -   "gender-diverse, queer, and poly clients" → 1
 -   "gender identity issues" in a list of concerns treated → 1
+-  Gender named only in a general statement about who can be affected, not about the clients the provider welcomes or serves ("anyone can struggle with their mental health, regardless of gender or age") → 0
 -   Gender named in a diversity or welcome list, in any wording: "all gender identities", "people of all genders", "diversity of sexual orientation, gender and ethnicity" → 1
 -   Gender named only as one source of struggle: "identity struggles, such as those related to race, culture, or gender" → 1; note `gender-vague`
 -   The provider's own identity: "As a queer and non-binary person" → 1; note `provider-identity`
@@ -104,3 +106,7 @@ November 25 (label audit). After the first comparison of the dictionary, TF-IDF 
 4. **Another clinician's sliding scale.** New rule: a sliding scale or reduced fee offered only through another clinician in the practice, not by this provider → 0. One batch 2 bio; it was already coded 0, so no change.
 
 Positives after the audit: batch 1 32 LGBTQ, 19 trans, 20 sliding scale; batch 2 71, 41, 48; combined 103, 60, 68.
+
+November 28 (batch 3). Before any model was run on batch 3, every batch 3 label was checked against the codebook with the same method as the November 25 audit: a search of all 150 bios for each rule's key words. The corrections apply existing rules: two format fixes (a rationale in the wrong column; notes separated with ` | ` instead of `; `), one `lgbtq_affirming` typo (0 → 1), four bios with gender in a welcome list or as a concern treated (`trans_specific` 0 → 1; two of them also `lgbtq_affirming` 0 → 1, with their `generic-welcome` notes removed), and two `sliding_scale` labels (an offer of a reduced fee 0 → 1; a price with no reduction 1 → 0). New clarification: gender named only in a general statement about who can be affected, not about the clients the provider welcomes or serves → 0 (one batch 3 bio, already coded 0).
+
+Positives in batch 3 after the check: 36 LGBTQ, 8 trans, 19 sliding scale.
