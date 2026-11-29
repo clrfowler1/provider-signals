@@ -58,3 +58,22 @@ Trans recall rose from 0.80 to 0.95 (57 of 60 positives) with precision 0.97. Sl
 ## Choice for batch 3
 
 v2 zero-shot, chosen because it scored best on batches 1 and 2 (macro F1 0.97, against 0.93 for v1). Frozen on November 25 with the git tag `llm-frozen`, with no further prompt changes before batch 3 is scored. Because v2 was revised after seeing errors on these bios, its batch 1–2 scores are an upper bound; batch 3 gives the fair estimate.
+
+## Batch 3, held-out test (November 28, 2026)
+
+**Run.** v2 zero-shot, once, on the 150 batch 3 bios, using the files at tag `llm-frozen`. The codebook changed on November 28, after the freeze, so the current version would have produced a different prompt. The bios were uploaded without labels. The prompt and codebook hashes match the v2 cross-validation run (`81eda91f8d070050` and `6ebf6feeb4a9ff5a`); the record is `llm_gemma3-12b-v2_test_run_info.json`. All 150 answers were readable.
+
+**Results** (scored once with `scripts/score_heldout.py`; F1 weighted to the pool of 5,507 eligible bios, with 95% stratified cluster-bootstrap CIs):
+
+| Signal | F1 | Precision | Recall |
+|---|---|---|---|
+| LGBTQ | 0.87 | 0.76 | 1.00 |
+| Trans | 0.53 [0.26, 0.93] | 0.36 | 1.00 |
+| Sliding scale | 0.72 [0.52, 0.93] | 0.56 | 1.00 |
+| Macro | 0.71 [0.57, 0.90] | | |
+
+Counting the 150 sampled bios equally, macro F1 is 0.87.
+
+**Errors.** The model missed no positive and made 12 false positives: "life transitions" and the LGBTQ acronym read as trans; affordability, cash pay and insurance read as a sliding scale; and 2 LGBTQ positives that followed from trans ⇒ LGBTQ.
+
+**Reading.** Macro F1 fell from 0.97 in cross-validation to 0.87 on the batch 3 sample and 0.71 weighted to the pool. The false positives fall in the large strata with no keyword hit, where each bio stands for 33 to 66 bios in the pool. Weighted to the pool, the model's predictions imply too many positives: 4.8% trans-specific, against 1.7% by the hand labels.
