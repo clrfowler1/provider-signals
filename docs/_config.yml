@@ -26,7 +26,7 @@ sass:
 
 ## solarized variant (dark/light)
 solarized:
-  theme:     dark
+  theme:     light
 
 slideNumber:
   # Slide number formatting can be configured using these variables:
@@ -54,7 +54,7 @@ reveal:
   ## Enable the slide overview mode
   overview: true
   ## Vertical centering of slides
-  center: true
+  center: false
   ## Enables touch navigation on devices with touch input
   touch: true
   ## Loop the presentation
@@ -93,8 +93,8 @@ reveal:
   ## The "normal" size of the presentation, aspect ratio will be preserved
   ## when the presentation is scaled to fit different resolutions. Can be
   ## specified using percentage units.
-  width: 1000
-  height: 920
+  width: 1280
+  height: 720
   ## Factor of the display size that should remain empty around the content
   margin: 0.1
   ## Bounds for smallest/largest possible scale to apply to content

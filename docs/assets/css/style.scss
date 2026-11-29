@@ -3,4 +3,234 @@
 # only Main files contain this front matter, not partials.
 ---
 
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 @import "solarized/solarized.scss";
+
+// Provider Signals theme
+// Light background, Tulane green and blue accents. These rules come after
+// the solarized import so they take its place.
+
+$tu-green: #285C4D;
+$tu-blue: #71C5E8;
+$ink: #1d2b29;
+$muted: #61706d;
+$paper: #ffffff;
+$line: #d7e0dd;
+$tint: #f1f5f3;
+$font: "Inter", "Helvetica Neue", Arial, sans-serif;
+
+html.light, html.dark {
+  background: $paper;
+
+  body {
+    background: $paper;
+  }
+
+  .reveal {
+    background: $paper;
+    color: $ink;
+    font-family: $font;
+    font-size: 32px;
+    text-shadow: none;
+    -webkit-text-stroke: 0;
+
+    * {
+      text-shadow: none;
+      -webkit-text-stroke: 0;
+    }
+
+    .slides {
+      text-align: left;
+    }
+
+    .slides > section {
+      padding-top: 40px;
+    }
+
+    // Slide titles
+    h1 {
+      color: $tu-green;
+      font-family: $font;
+      font-size: 1.6em;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+      margin: 0 0 0.75em;
+      text-align: left;
+
+      &::after {
+        content: "";
+        display: block;
+        width: 2.2em;
+        height: 0.12em;
+        margin-top: 0.3em;
+        border-radius: 0.06em;
+        background: $tu-blue;
+      }
+    }
+
+    p, li {
+      line-height: 1.4;
+    }
+
+    p {
+      margin: 0.6em 0;
+    }
+
+    ul, ol {
+      display: block;
+      margin: 0 0 0 1.1em;
+    }
+
+    li {
+      margin: 0.3em 0;
+      padding-left: 0.15em;
+
+      &::marker {
+        color: $tu-green;
+        font-weight: 700;
+      }
+
+      ul, ol {
+        margin-top: 0.15em;
+        font-size: 0.88em;
+        color: $muted;
+      }
+
+      li {
+        margin: 0.1em 0;
+      }
+    }
+
+    strong {
+      color: $tu-green;
+      font-weight: 700;
+    }
+
+    small {
+      color: $muted;
+      font-size: 0.55em;
+    }
+
+    a, a:visited {
+      color: $tu-green;
+      text-decoration: underline;
+    }
+
+    code, p > code, li > code {
+      background: $tint;
+      color: $ink;
+      border: 0;
+      border-radius: 0.2em;
+      font-size: 0.85em;
+      padding: 0.05em 0.3em;
+    }
+
+    // Tables
+    table {
+      width: 100%;
+      margin: 0.6em 0;
+      font-size: 0.8em;
+      border-collapse: collapse;
+    }
+
+    th {
+      background: $tu-green;
+      color: $paper;
+      font-weight: 600;
+      border: 0;
+      padding: 0.5em 0.8em;
+      vertical-align: bottom;
+    }
+
+    td {
+      border: 0;
+      border-bottom: 1px solid $line;
+      padding: 0.5em 0.8em;
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: $tint;
+    }
+
+    td strong {
+      color: $tu-green;
+    }
+
+    // Progress bar and slide number
+    .progress {
+      height: 6px;
+      background: $tint;
+      color: $tu-green;
+    }
+
+    .slide-number {
+      background: transparent;
+      color: $muted;
+      font-family: $font;
+      font-size: 15px;
+      right: 22px;
+      bottom: 16px;
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+    }
+  }
+}
+
+// Footer on every slide except the title
+html.light .reveal::after,
+html.dark .reveal::after {
+  content: "Provider Signals \00B7  CMPS 6730";
+  position: absolute;
+  left: 24px;
+  bottom: 16px;
+  z-index: 30;
+  font-family: $font;
+  font-size: 15px;
+  font-style: normal;
+  color: $muted;
+}
+
+// Title slide: give its post `data: state: title` and a green background
+html.title .reveal::after {
+  display: none;
+}
+
+html.light .reveal .slides > section[data-state="title"],
+html.dark .reveal .slides > section[data-state="title"] {
+  color: $paper;
+  padding-top: 170px;
+
+  h1 {
+    color: $paper;
+    font-size: 2.2em;
+    line-height: 1.08;
+    margin-bottom: 0.6em;
+
+    &::after {
+      width: 2em;
+      height: 0.09em;
+    }
+  }
+
+  p {
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 1.05em;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.6);
+  }
+}
+
+html.title .reveal .progress {
+  display: none !important;
+}
+
+html.title .reveal .slide-number {
+  color: rgba(255, 255, 255, 0.6);
+}
