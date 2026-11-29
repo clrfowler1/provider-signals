@@ -1,7 +1,7 @@
 timezone:    Europe/Berlin
 future:      false
 # Set baseurl to the base path of the site eg "/mytalk"
-baseurl:     "/sample-project"
+baseurl:     "/provider-signals"
 # The allowed values are 'rouge', 'pygments' or null.
 highlighter: rouge
 # markdown - Valid options are [ maruku | rdiscount | kramdown | redcarpet ]
@@ -17,9 +17,9 @@ plugins:
   - jemoji
 
 ## personalize your slide show
-title:       github-slideshow
-author:      A Student
-description: Slides for nlp project.
+title:       Provider Signals
+author:      Charlotte Fowler
+description: Do therapist bios signal affirming care?
 
 sass:
   style:     :compressed
