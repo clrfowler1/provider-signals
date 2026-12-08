@@ -1,0 +1,41 @@
+{
+  "model": "distilbert-base-uncased",
+  "transformers": "5.24.1",
+  "torch": "2.14.1+cu130",
+  "gpu": "Tesla T4",
+  "label_files": [
+    "labeled.csv",
+    "labeled_batch2.csv"
+  ],
+  "train_seeds": [
+    2026,
+    2027,
+    2028
+  ],
+  "settings": {
+    "epochs": 10,
+    "batch_size": 16,
+    "lr": 3e-05,
+    "weight_decay": 0.01,
+    "warmup": 0.1,
+    "max_tokens": 512,
+    "head_tokens": 128,
+    "tail_tokens": 382,
+    "threshold": 0.5,
+    "pos_weight": "negatives / positives per signal"
+  },
+  "script_sha256": "2b0f807d96ea4605",
+  "started": "2026-12-08T19:00:30+00:00",
+  "mode": "cv",
+  "n_bios": 300,
+  "folds": 5,
+  "fold_seed": 2026,
+  "truncated_bios": 13,
+  "macro_f1_by_seed": {
+    "2026": 0.888,
+    "2027": 0.893,
+    "2028": 0.867
+  },
+  "macro_f1": 0.897,
+  "minutes": 7.8
+}
