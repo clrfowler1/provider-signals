@@ -66,7 +66,7 @@ def batches(ids, rows, size, pad_id, Y=None):
             mask[j, :len(ids[r])] = 1
         yield x, mask, (torch.tensor(Y[part], dtype=torch.float) if Y is not None else None)
 
-#fine tuning run : loads DistilBERT, trains it on train_row for 10 epochs, returns probability of each signal for test_rows
+#fine tuning run : loads DistilBERT, trains it on train_rows for 10 epochs, returns probability of each signal for test_rows
 def train_predict(args, tok, ids, Y, train_rows, test_rows, seed, device):
     transformers.set_seed(seed)
     #pretrained DistilBERT + new output layer w/ 3 outputs
@@ -160,7 +160,7 @@ def setup(args):
     return device, out, info, "bert_" + args.model.rstrip("/").split("/")[-1]
 
 #CV on batches 1 and 2 -> probabilities are averaged over the 3 seeds before the 0.5 cut
-#individual seeds' marco F1 saved separately (in macro_f1_by_seed) -> shows how much fine tuning varies run to run
+#individual seeds' macroo F1 saved separately (in macro_f1_by_seed) -> shows how much fine tuning varies run to run
 def cmd_cv(args):
     device, out, info, name = setup(args)
     df = load_labels(args.labels)
