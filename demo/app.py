@@ -1,22 +1,23 @@
-"""Live demo: type a made-up bio and see how the keyword dictionary and TF-IDF label it.
+"""Live demo -> type a made-up bio and see how the keyword dictionary and TF-IDF label it.
 
-Usage (from the repo folder):
-    python demo/app.py [--train LABELED.csv [LABELED2.csv ...]] [--port 5001] [--lime-samples 500]
-then open http://127.0.0.1:5001 in your browser. Stop it with Ctrl+C.
+Usage (from the repo folder) :
+    python demo/app.py
+    then open http://127.0.0.1:5001 in a browser (Ctrl+C to stop)
 
-When it starts, the TF-IDF model is trained on the labeled batches (default: batches 1 and 2, the
-training set that was scored on batch 3), with the same settings as baselines.py. The dictionary is
-the frozen one from baselines.py.
+Options : --train for the labeled files (default batches 1 and 2), --port (default 5001),
+--lime-samples (default 500), --seed (default 2026). Run with --help for the full list.
 
-For TF-IDF the page shows two explanations of each yes/no. "Exact" is each term's TF-IDF value times
-its weight in the model, which a linear model gives directly. "LIME" (Ribeiro et al. 2016) treats the
-model as a black box: it labels --lime-samples copies of the text with random words removed and fits a
-small weighted linear model to those answers. The two are on different scales (log-odds vs.
-probability) and LIME uses single words only, so compare which words matter and in which direction.
-LIME needs `pip install lime`; without it the demo runs and leaves that column empty.
+What This Script Does :
+1) Startup : trains TF-IDF on batches 1 and 2 (the same training set scored on batch 3) with the same settings as baselines.py
+    -dictionary is the frozen one from baselines.py
 
-Privacy: the page only ever shows the text you type, never a training bio, and nothing you type is
-saved. The app listens only on this computer (127.0.0.1).
+2) Labeling : for the typed bio, shows the dictionary's labels and matched keywords, and TF-IDF's labels
+    -Exact = each term's TF-IDF value times its model weight (exact for a linear model, log-odds scale)
+    -LIME (Ribeiro et al. 2016) = labels copies of the text with random words removed and fits a small linear model
+    -the 2 are on different scales (log-odds vs. probability), so compare which words matter and in which direction
+    -LIME needs pip install lime (without it, the LIME column stays empty)
+
+Note : page only shows the text typed in (never a training bio), nothing typed is saved, and the app only runs on this computer (127.0.0.1)
 """
 
 import argparse
@@ -30,19 +31,22 @@ from flask import Flask, render_template_string, request
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression, LogisticRegressionCV
 
+#scripts/ isn't a package -> add it to the import path to use the frozen dictionary from baselines
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from baselines import COMPILED, SIGNALS, dict_predict, negated  # noqa: E402
 
+#LIME is optional -> demo still runs without it
 try:
     from lime.lime_text import LimeTextExplainer
 except ImportError:
     LimeTextExplainer = None
 
+#signal names shown on the page, and the default training files
 NAMES = {"lgbtq_affirming": "LGBTQ-affirming", "trans_specific": "Trans-specific",
          "sliding_scale": "Sliding scale"}
 DEFAULT_TRAIN = ["~/nlp-data/parsed/labeled.csv", "~/nlp-data/parsed/labeled_batch2.csv"]
 
-# Made-up bios for the demo. None of them comes from a real profile.
+#made-up example bios (none from a real profile) -> each one shows a different case
 EXAMPLES = [
     ("Gender in a welcome list",
      "I'm a licensed counselor who works with adults facing anxiety, depression and stress at work. "
@@ -64,8 +68,9 @@ EXAMPLES = [
 ]
 
 
+#fits the same TF-IDF + L1 logistic regression as baselines.py once on all the labeled bios
+#same loading steps as baselines.py cv -> 1 row per provider (last file wins), only fully labeled bios
 def train_tfidf(paths, seed):
-    """Fit baselines.py's TF-IDF + L1 logistic regression once on all the labeled bios."""
     df = pd.concat([pd.read_csv(Path(p).expanduser(), dtype=str) for p in paths], ignore_index=True)
     df = df.drop_duplicates("provider_id", keep="last")
     for s in SIGNALS:
@@ -88,8 +93,8 @@ def train_tfidf(paths, seed):
     return vec, models, len(df)
 
 
+#dictionary's labels + every keyword match (and whether a negation cancelled it)
 def dictionary_view(text):
-    """The dictionary's labels, plus every keyword match (and whether a negation cancelled it)."""
     labels = dict_predict(text)
     matches = []
     for s in SIGNALS:
@@ -100,12 +105,12 @@ def dictionary_view(text):
     return labels, matches
 
 
+#TF-IDF's label per signal + the 5 terms in the text that push it most toward yes or no
+#push = term's TF-IDF value times its weight in the model
 def tfidf_view(text, vec, models, top=5):
-    """TF-IDF's label per signal and the terms in the text that push it most toward yes or no
-    (each term's TF-IDF value times its weight in the model)."""
     x = vec.transform([text])
     feats = vec.get_feature_names_out()
-    cols = x.nonzero()[1]
+    cols = x.nonzero()[1]       #terms that appear in the typed text
     out = {}
     for s, clf in models.items():
         coef = clf.coef_[0]
@@ -115,8 +120,8 @@ def tfidf_view(text, vec, models, top=5):
     return out
 
 
+#LIME's estimate of how much each word pushed TF-IDF toward yes, per signal
 def lime_view(text, vec, models, seed, samples, top=5):
-    """LIME's estimate of how much each word pushed TF-IDF toward yes, per signal."""
     if LimeTextExplainer is None:
         return None
     explainer = LimeTextExplainer(class_names=["no", "yes"], random_state=seed)
@@ -124,16 +129,18 @@ def lime_view(text, vec, models, seed, samples, top=5):
     for s, clf in models.items():
         exp = explainer.explain_instance(text, lambda docs: clf.predict_proba(vec.transform(docs)),
                                          num_features=top, num_samples=samples)
+        #drops pushes smaller than 0.01, biggest first
         out[s] = sorted(((w, c) for w, c in exp.as_list() if abs(c) >= 0.01), key=lambda t: -abs(t[1]))
     return out
 
 
+#typed text with each dictionary match marked in its signal's color
+#html.escape -> typed text can't break the page
 def highlight(text, matches):
-    """The typed text, HTML-escaped, with each dictionary match marked in its signal's color."""
     spans = sorted(matches, key=lambda m: (m["start"], -m["end"]))
     out, pos = [], 0
     for m in spans:
-        if m["start"] < pos:
+        if m["start"] < pos:        #skips a match that overlaps one already marked
             continue
         out.append(html.escape(text[pos:m["start"]]))
         cls = f'{m["signal"]}{" negated" if m["negated"] else ""}'
@@ -143,6 +150,7 @@ def highlight(text, matches):
     return "".join(out).replace("\n", "<br>")
 
 
+#page template -> text box, example buttons, results table, highlighted text, notes
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Provider signals demo</title>
 <style>
@@ -201,6 +209,7 @@ function pick(i) { document.getElementById("text").value = EXAMPLES[i]; document
 </body></html>"""
 
 
+#trains TF-IDF once at startup, then labels whatever is typed in
 def create_app(train_paths, seed=2026, lime_samples=500):
     vec, models, n_train = train_tfidf(train_paths, seed)
     app = Flask(__name__)
@@ -211,6 +220,7 @@ def create_app(train_paths, seed=2026, lime_samples=500):
         result = None
         if text:
             labels, matches = dictionary_view(text)
+            #own = LGBTQ keyword found directly (vs. LGBTQ set only by the trans keyword)
             own = any(m["signal"] == "lgbtq_affirming" and not m["negated"] for m in matches)
             result = {"dict": labels, "matches": matches, "own_lgbtq": own,
                       "tfidf": tfidf_view(text, vec, models), "highlighted": highlight(text, matches),
@@ -223,6 +233,7 @@ def create_app(train_paths, seed=2026, lime_samples=500):
     return app
 
 
+#reads options, starts the app (only on this computer)
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--train", nargs="+", default=DEFAULT_TRAIN)
