@@ -40,7 +40,8 @@ NAVY, BLUE, SKY = "#0e3d7e", "#257de0", "#84b9f3"
 plt.rcParams.update({"font.family": "sans-serif",
                      "font.sans-serif": ["Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"],
                      "font.size": 7.5, "pdf.fonttype": 42, "axes.linewidth": 0.6,
-                     "savefig.dpi": 300})        #300 dpi so the .png copies stay sharp
+                     "savefig.dpi": 300,        #300 dpi so the .png copies stay sharp
+                     "savefig.bbox": "tight", "savefig.pad_inches": 0.06})      #crops to the drawing with the same margin on every side
 HALO = [pe.withStroke(linewidth=2.2, foreground="white")]      #white outline so labels stay readable over shading
 
 #Figure 1 -> model : (CV, held-out sample, held-out weighted, weighted CI low, weighted CI high)
@@ -126,7 +127,9 @@ def fig_macro_f1(path):
     ax.set_ylim(-0.5, n - 0.25)
     ax.set_xlim(0.5, 1.14)      #extra room on the right for the change column
     ax.set_xticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
-    ax.set_xlabel("Macro F1", color=INK)
+    #center the label and legend over the drawn axis (0.5 to 1.0), not the whole x range with the change column
+    mid = (0.75 - 0.5) / (1.14 - 0.5)
+    ax.set_xlabel("Macro F1", color=INK, x=mid)
     clean(ax)
     ax.spines["left"].set_visible(False)
     ax.spines["bottom"].set_bounds(0.5, 1.0)
@@ -137,7 +140,7 @@ def fig_macro_f1(path):
                Line2D([], [], marker="D", ls="none", ms=5.5, color=NAVY, mec="white", label="Held-out, pool-weighted"),
                Line2D([], [], marker="s", ls="none", ms=4.5, color=BLUE, mec="white", label="Held-out, sample"),
                Line2D([], [], color=NAVY, lw=2.2, alpha=0.3, label="95% CI, pool-weighted")]
-    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2, frameon=False,
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(mid, 1.0), ncol=2, frameon=False,
               fontsize=6.5, handletextpad=0.4, columnspacing=1.0, borderaxespad=0.1, labelcolor=INK)
     fig.tight_layout(pad=0.2)
     fig.savefig(path)
