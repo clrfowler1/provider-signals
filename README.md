@@ -1,6 +1,6 @@
 # Detecting Affirming-Care and Fee Signals in Mental Health Provider Bios
 
-[CMPS 6730 - Tulane University - Charlotte Fowler ]
+**CMPS 6730 - Tulane University - Charlotte Fowler**
 
 **Slides:** [clrfowler1.github.io/provider-signals](https://clrfowler1.github.io/provider-signals/) · **Report:** [report/report.pdf](report/report.pdf)
 
@@ -139,4 +139,4 @@ The profiles come from Psychology Today and name real mental health providers wh
 
 The Psychology Today profiles were collected for a D3L audit study of mental health providers (PI: Dr. Patrick Button, Tulane University), which this project pilots.
 
-**AI Use** Generative AI via Claude (Anthropic) was used in the development of this project for crafting/debugging code, formatting, styllization of the demo/slides, and to develop visualizations. All methodological decisions, hand-coding, written materials, and analysis was done on my own. All AI-assisted tasks have been reviewed and verified for accuracy and functionality.
+**AI Use :** Generative AI via Claude (Anthropic) was used in the development of this project for crafting/debugging code, formatting, stylization of the demo/slides, and to develop visualizations. All methodological decisions, hand-coding, written materials, and analysis were done on my own. All AI-assisted tasks have been reviewed and verified for accuracy and functionality.
