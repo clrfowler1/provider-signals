@@ -1,13 +1,18 @@
 """Parse the raw Psychology Today HTML pages into one row per provider.
 
-Usage:
-    python parse_profiles.py RAW_DIR OUT_DIR [--workers 4] [--limit N]
+Usage (from the repo folder) :
+    python scripts/parse_profiles.py RAW_DIR ~/nlp-data/parsed
 
-RAW_DIR       folder of saved pages (.html) and/or the .zip files Google Drive
-              downloads, searched recursively. Pages inside zips are read
-              directly.
-              Pages are named BATCH_POSITION_PROFILEID.html (EX: 981_3_950326.html).
-OUT_DIR       where profiles.csv, coverage.json and parse_problems.csv go. (Output names real providers, so this is kept ouside of project repo)
+Options : --workers for how many files are read at once (default 4), --limit N to parse only the
+first N files (for a quick test). Run with --help for the full list.
+
+Inputs and Outputs :
+1) RAW_DIR : folder of saved pages (.html) and/or the .zip files Google Drive downloads
+    -searched recursively; pages inside zips are read directly
+    -pages are named BATCH_POSITION_PROFILEID.html (ex: 12_3_000000.html)
+
+2) OUT_DIR : where profiles.csv, coverage.json and parse_problems.csv go
+    -outputs name real providers, so this folder stays outside the repo
 
 How the saved pages are built (checked on the sample files):
 -Every file is a full results page with a carousel of 5-7 provider profiles
