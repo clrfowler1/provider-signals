@@ -1,0 +1,40 @@
+{
+  "run_at": "2026-12-08T19:53:02+00:00",
+  "git_commit": "2c2c124",
+  "labels": [
+    "labeled.csv",
+    "labeled_batch2.csv"
+  ],
+  "bios": 300,
+  "vocabulary": 10516,
+  "seed": 2026,
+  "top": 20,
+  "min_groups": 3,
+  "covered_threshold": 0.5,
+  "signals": {
+    "lgbtq_affirming": {
+      "positives": 103,
+      "C": 100.0,
+      "terms_kept": 87,
+      "toward_yes": 71,
+      "top_not_covered": 15,
+      "yes_weight_not_covered": 0.459215606650049
+    },
+    "trans_specific": {
+      "positives": 60,
+      "C": 10.0,
+      "terms_kept": 18,
+      "toward_yes": 18,
+      "top_not_covered": 13,
+      "yes_weight_not_covered": 0.3563913035752435
+    },
+    "sliding_scale": {
+      "positives": 68,
+      "C": 100.0,
+      "terms_kept": 40,
+      "toward_yes": 35,
+      "top_not_covered": 17,
+      "yes_weight_not_covered": 0.5047942878548759
+    }
+  }
+}
