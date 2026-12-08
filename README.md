@@ -1,4 +1,4 @@
-# [Detecting Affirming-Care and Fee Signals in Mental Health Provider Bios]
+# Detecting Affirming-Care and Fee Signals in Mental Health Provider Bios
 
 [CMPS 6730 - Tulane University - Charlotte Fowler ]
 
@@ -8,7 +8,7 @@
 
 **Goal :** This project labels mental health providers' Psychology Today free-response bio text according to three signals of interest. These signals include indications of LGBTQ-affirming care, transgender-specific care, and whether the provider offers a sliding scale or other reduced fee option. The goal of this project is to see how well a variety of natural language processing methods can detect each signal. Further research will explore how accurately this self-descriptive bio text reflects the services providers actually offer.
 
-\*\* **Methods :** A written codebook with identifying criteria for each of the three signals was used to hand-label 450 bios : 300 development bios and 150 held-out testing bios. Each positive case was supported by rationale in the form of a quoted phrase from the bio that led to a positive classification.
+**Methods :** A written codebook with identifying criteria for each of the three signals was used to hand-label 450 bios : 300 development bios and 150 held-out testing bios. Each positive case was supported by rationale in the form of a quoted phrase from the bio that led to a positive classification.
 
 Four models were tested :
 
@@ -25,13 +25,19 @@ All models were compared with grouped 5-fold cross validation on the 300 develop
 
 - On the held-out batch, TF-IDF scored highest (0.82) and the LLM dropped the most (0.97 to 0.71). All four confidence intervals overlap, so no one model clearly outperformed the others
 
+<img src="report/fig_macro_f1.png" width="450" alt="Macro F1 for each model in cross-validation, on the held-out sample, and weighted to the pool">
+
 - Providers signal affirming care using a small, shared vocabulary : every held-out positive contained a dictionary keyword hit, and none of the 100 held-out bios without a keyword had any signal
 
 - Different models produce different types of errors : the keyword dictionary had no false positives, but missed some true positive cases. The learned models caught all 8 trans-specific positives (the dictionary found 2), but are overly generous with positive classification, leading to false positives. The LLM missed no true positives at all but made the most false positives.
 
+<img src="report/fig_pr.png" alt="Held-out precision and recall for each model and signal">
+
+<img src="report/fig_errors.png" width="450" alt="Held-out misses and false positives by model and signal">
+
 ### Using this Repository
 
-The bios, labels and provider IDs aren't included in this repository (see [Data and Privacy](#data-and-privacy)), so every command below except the tests needs access to the data, which the scripts expect in `~/nlp-data/`.
+The bios, labels and provider IDs aren't included in this repository (see [Data and Privacy](#data-and-privacy)). Every command below except the tests needs access to the data, which the scripts expect in `~/nlp-data/`.
 
 **Setup**
 
@@ -107,15 +113,13 @@ The tests run without the data. They use short made-up texts and labels to check
 
 ### Contents
 
-### Contents
-
 - [docs](docs): the presentation slides, a reveal.js deck published with GitHub Pages, with one Markdown file per slide in `docs/_posts`
 - [scripts](scripts): the pipeline code (in place of the template's `nlp/` folder)
   - `parse_profiles.py`: parses the saved profile pages into one row per provider
-  - `baselines.py`: the keyword dictionary, TF-IDF logistic regression, sampling of development batches and cross-validation
+  - `baselines.py`: the keyword dictionary, TF-IDF logistic regression, sampling of development batches and cross validation
   - `merge_labels.py`: checks a labeled workbook against the codebook and merges it into a label file
   - `llm_baseline.py`: labels bios with Gemma 3 12B through Ollama and scores it
-  - `bert_baseline.py`: fine-tunes and scores DistilBERT
+  - `bert_baseline.py`: fine tunes and scores DistilBERT
   - `sample_heldout.py`: draws the stratified held-out batch with its weights
   - `score_heldout.py`: scores every model once on the held-out batch, weighted to the pool
   - `feature_importance.py`: checks which TF-IDF terms fall outside the dictionary
@@ -134,3 +138,5 @@ The profiles come from Psychology Today and name real mental health providers wh
 ### Acknowledgments
 
 The Psychology Today profiles were collected for a D3L audit study of mental health providers (PI: Dr. Patrick Button, Tulane University), which this project pilots.
+
+**AI Use** Generative AI via Claude (Anthropic) was used in the development of this project for crafting/debugging code, formatting, styllization of the demo/slides, and to develop visualizations. All methodological decisions, hand-coding, written materials, and analysis was done on my own. All AI-assisted tasks have been reviewed and verified for accuracy and functionality.
