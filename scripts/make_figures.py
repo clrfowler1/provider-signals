@@ -1,16 +1,18 @@
-"""Draws the 3 figures for the report.
+"""Draws the 3 figures for the report and README.
 
 Usage (from the repo folder) :
     python scripts/make_figures.py report
 
+Output : each figure as .pdf (for the report) and .png (for the README, GitHub can't show PDFs inline)
+
 What This Script Does :
-1) Figure 1 (fig_macro_f1.pdf) : each model's macro F1 in CV, on the held-out sample, and weighted to the pool
+1) Figure 1 (fig_macro_f1) : each model's macro F1 in CV, on the held-out sample, and weighted to the pool
     -arrow from the CV score to the weighted score, change on the right, 95% CI under each row
 
-2) Figure 2 (fig_pr.pdf) : held-out precision vs. recall for each signal (weighted to the pool)
+2) Figure 2 (fig_pr) : held-out precision vs. recall for each signal (weighted to the pool)
     -background shaded by F1 (boundaries at 0.4, 0.6, 0.8)
 
-3) Figure 3 (fig_errors.pdf) : heat map of held-out misses and false positives per model and signal
+3) Figure 3 (fig_errors) : heat map of held-out misses and false positives per model and signal
     -pool bios column = how many bios in the pool the false positives stand for
 
 Note : numbers are typed in from the report tables, so if a score changes, update them here
@@ -37,7 +39,8 @@ NAVY, BLUE, SKY = "#0e3d7e", "#257de0", "#84b9f3"
 #sans-serif font, fonttype 42 embeds fonts properly in the PDF
 plt.rcParams.update({"font.family": "sans-serif",
                      "font.sans-serif": ["Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"],
-                     "font.size": 7.5, "pdf.fonttype": 42, "axes.linewidth": 0.6})
+                     "font.size": 7.5, "pdf.fonttype": 42, "axes.linewidth": 0.6,
+                     "savefig.dpi": 300})        #300 dpi so the .png copies stay sharp
 HALO = [pe.withStroke(linewidth=2.2, foreground="white")]      #white outline so labels stay readable over shading
 
 #Figure 1 -> model : (CV, held-out sample, held-out weighted, weighted CI low, weighted CI high)
@@ -246,14 +249,15 @@ def fig_errors(path):
     plt.close(fig)
 
 
-#reads the output folder (default = current folder) and draws all 3 figures
+#reads the output folder (default = current folder) and draws all 3 figures, once as .pdf and once as .png
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     out.mkdir(parents=True, exist_ok=True)
-    fig_macro_f1(out / "fig_macro_f1.pdf")
-    fig_pr(out / "fig_pr.pdf")
-    fig_errors(out / "fig_errors.pdf")
-    print(f"Wrote fig_macro_f1.pdf, fig_pr.pdf and fig_errors.pdf to {out}")
+    for ext in ["pdf", "png"]:
+        fig_macro_f1(out / f"fig_macro_f1.{ext}")
+        fig_pr(out / f"fig_pr.{ext}")
+        fig_errors(out / f"fig_errors.{ext}")
+    print(f"Wrote fig_macro_f1, fig_pr and fig_errors (.pdf and .png) to {out}")
 
 
 if __name__ == "__main__":
