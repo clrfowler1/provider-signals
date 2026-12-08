@@ -1,21 +1,22 @@
 """Merge a hand-labeled workbook with its clean labeling sheet into 1 label file.
 
-Usage:
-    python merge_labels.py LABELED.xlsx CLEAN_SHEET.csv OUT.csv
+Usage (from the repo folder) :
+    python scripts/merge_labels.py LABELED.xlsx ~/nlp-data/parsed/labeling_sheet_batch3.csv ~/nlp-data/parsed/labeled_batch3.csv
 
-LABELED.xlsx     the workbook labeled in Excel
-CLEAN_SHEET.csv  the untouched .csv that `baselines.py sample` wrote for the same batch
-OUT.csv          the merged label file that `baselines.py cv` reads
+Inputs and Outputs :
+1) LABELED.xlsx : the workbook labeled in Excel (Excel web -> File -> Save As -> Download a Copy, not a .csv export)
+2) CLEAN_SHEET.csv : the untouched .csv that baselines.py sample (or sample_heldout.py) wrote for the same batch
+3) OUT.csv : the merged label file that baselines.py cv reads
 
-What This Script Does:
+What This Script Does :
 1) reads labeled workbook and the untouched .csv given by `baselines.py sample` for the same batch
 
 2) checks that both have the same provider_ids
 
-3) builds a merged table that contains provider_id, group_id, and text from the .csv and labels, 
+3) builds a merged table that contains provider_id, group_id, and text from the .csv and labels,
 rationales, and notes from the workbook
 
-4) checks every row against the codebook (i.e. both text bodies match, labels are 0/1/blank, every 1 has a rationale, 
+4) checks every row against the codebook (i.e. both text bodies match, labels are 0/1/blank, every 1 has a rationale,
 and trans=1 always accompanies LGBTQ=1)
 
 5) If anything fails, prints the problem and does not write anything. Otherwise, writes OUT.csv

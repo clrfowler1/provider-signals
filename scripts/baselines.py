@@ -1,23 +1,30 @@
-"""Keyword dictionary + TF-IDF logistic regression baselines 
+"""Keyword dictionary + TF-IDF logistic regression baselines.
 
-   Shared pieces at the top = the 3 signal names, the keyword dictionary and
-   its negation check, the looser broad terms (used only for sampling), and
-   get_text(), which builds either the bio or bio + other statements.
+Usage (from the repo folder) :
+    python scripts/baselines.py prevalence ~/nlp-data/parsed/profiles.csv ~/nlp-data/results/prevalence --text all
+    python scripts/baselines.py sample ~/nlp-data/parsed/profiles.csv ~/nlp-data/parsed --text all
+    python scripts/baselines.py cv ~/nlp-data/parsed/labeled.csv ~/nlp-data/parsed/labeled_batch2.csv ~/nlp-data/results/cv
 
-   prevalence: runs the dictionary over every bio in profiles.csv and compares it
-     with the checkbox tags -> prevalence.csv, dict_predictions_all.csv,
-     table1_rows.tex (Table 1).
+Options :
+    -prevalence and sample : --text bio or all (bio only, or bio + other statements; default bio)
+    -sample : --n (default 100), --per-signal (default 12), --broad (default 25), --min-words (default 20),
+    --seed (default 2026), --exclude (files already labeled, so they aren't drawn again), --name (default labeling_sheet)
+    -cv : --folds (default 5), --boot (default 1000), --seed (default 2026)
+    Run with --help for the full list.
 
-   sample: draws bios to label in strata (dictionary hits per signal, rarest
-     first; then BROAD-only hits; then random), shuffles them, and writes a
-     blank sheet (.csv + formatted .xlsx) plus a separate strata file, so you
-     label blind.
+What This Script Does :
+Shared pieces at the top = the 3 signal names, the keyword dictionary and its negation check, the looser broad
+terms (used only for sampling), and get_text(), which builds either the bio or bio + other statements.
 
-   cv: combines label files, builds grouped stratified folds, gets out-of-fold
-     predictions from the dictionary and from TF-IDF + L1 logistic regression,
-     and scores F1 per signal and macro with cluster-bootstrap CIs ->
-     cv_results.csv, oof_predictions.csv, table2_rows.tex (Table 2).
+1) prevalence : runs the dictionary over every bio in profiles.csv and compares it with the checkbox tags
+    -writes prevalence.csv, dict_predictions_all.csv, table1_rows.tex (Table 1)
 
+2) sample : draws bios to label in strata (dictionary hits per signal, rarest first; then BROAD-only hits; then random)
+    -shuffles them and writes a blank sheet (.csv + formatted .xlsx) plus a separate strata file, so you label blind
+
+3) cv : combines label files, builds grouped stratified folds, gets out-of-fold predictions from the dictionary and
+from TF-IDF + L1 logistic regression, and scores F1 per signal and macro with cluster-bootstrap CIs
+    -writes cv_results.csv, oof_predictions.csv, table2_rows.tex (Table 2)
 """
 
 import argparse

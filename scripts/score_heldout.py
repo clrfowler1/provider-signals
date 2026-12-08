@@ -1,22 +1,23 @@
 """Scores every model on the held out batch 3 and reweights back to the whole pool.
 
-Usage:
-    python score_heldout.py TEST_LABELS.csv STRATA.csv OUT_DIR --train LABELED.csv [LABELED2.csv ...]
-                            [--llm [NAME=]PREDICTIONS.csv ...] [--boot 2000] [--seed 2026]
+Usage (from the repo folder) :
+    python scripts/score_heldout.py ~/nlp-data/parsed/labeled_batch3.csv ~/nlp-data/parsed/labeling_sheet_batch3_strata.csv ~/nlp-data/results/heldout_bert --train ~/nlp-data/parsed/labeled.csv ~/nlp-data/parsed/labeled_batch2.csv --llm "LLM v2=~/nlp-data/results/llm_test/llm_gemma3-12b-v2_0shot_test.csv" "DistilBERT=~/nlp-data/results/bert/bert_distilbert-base-uncased_test.csv"
 
-TEST_LABELS  batch 3 labels from merge_labels.py (labeled_batch3.csv); every bio must be labeled
-STRATA       the strata file sample_heldout.py wrote (labeling_sheet_batch3_strata.csv)
---train      the labeled batches the TF-IDF model is trained on (batches 1 and 2)
---llm        LLM predictions on batch 3 from `llm_baseline.py run --test`, e.g.
-             llm_gemma3-12b-v2_0shot_test.csv. NAME=PATH sets the name shown in the tables.
+Options : --boot for bootstrap rounds (default 2000), --seed (default 2026). Run with --help for the full list.
 
-Models
-  Dict.    the frozen dictionary from baselines.py, run on the batch 3 texts
-  TF-IDF   the same TF-IDF + L1 logistic regression as `baselines.py cv`, trained once on all of --train
-  LLM      read from the --llm files 
+Inputs :
+1) TEST_LABELS : batch 3 labels from merge_labels.py (labeled_batch3.csv), every bio must be labeled
+2) STRATA : the strata file sample_heldout.py wrote (labeling_sheet_batch3_strata.csv)
+3) --train : the labeled batches the TF-IDF model is trained on (batches 1 and 2)
+4) --llm : predictions on batch 3 as NAME=PATH (LLM from llm_baseline.py run --test, DistilBERT from bert_baseline.py test)
+    -NAME sets the name shown in the tables
 
+Models :
+    -Dict. = the frozen dictionary from baselines.py, run on the batch 3 texts
+    -TF-IDF = the same TF-IDF + L1 logistic regression as baselines.py cv, trained once on all of --train
+    -others = read from the --llm files
 
-What This Script Does: 
+What This Script Does :
 1) reads the training labels from batches 1 and 2 and the batch 3 labels
 
 2) reads the strata file and checks to make sure it has the batch 3 bios only and that batch 3 files were not used in training
@@ -27,7 +28,7 @@ What This Script Does:
 
 5) bootstraps 95% confidence intervals, resampling within each stratum
 
-6) counts the positives each model catches (per stratum) and estimates how common each signal is 
+6) counts the positives each model catches (per stratum) and estimates how common each signal is
 
 7) writes 6 files and prints the tables to store the results
 """

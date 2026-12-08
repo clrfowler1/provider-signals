@@ -1,39 +1,39 @@
 """Label bios with an open LLM (run through Ollama) and score it the same way as baselines.py cv.
 
-Usage:
-    python llm_baseline.py run LABELED.csv [LABELED2.csv ...] OUT_DIR
-                               [--model gemma3:12b] [--prompt v1] [--shots 0 6] [--codebook codebook.md]
-                               [--test SHEET.csv] [--limit N] [--folds 5] [--seed 2026]
-                               [--num-ctx 8192] [--max-example-words 300]
-                               [--host http://localhost:11434]
-    python llm_baseline.py score LABELED.csv [LABELED2.csv ...] OUT_DIR
-                                 [--model gemma3:12b] [--prompt v1] [--shots 0 6] [--folds 5] [--seed 2026]
-                                 [--boot 1000]
+Usage (in Colab -> notebooks/llm_baseline_colab.ipynb, with the files uploaded) :
+    python llm_baseline.py run labeled.csv labeled_batch2.csv results --prompt v2 --shots 0
+    python llm_baseline.py score labeled.csv labeled_batch2.csv results --prompt v2 --shots 0
+    python llm_baseline.py run labeled.csv labeled_batch2.csv results --prompt v2 --shots 0 --test labeling_sheet_batch3.csv
 
-run (cross-validation)
-  Splits the labeled bios into the same grouped folds as `baselines.py cv` (same label
-  files, --folds and --seed give the same folds) and has the model label every bio. In
-  the k-shot setting the k worked examples come only from the other folds, never from
-  the bio's own fold.
-run --test SHEET.csv (held-out batch)
-  Labels the bios in SHEET.csv instead (e.g. labeling_sheet_batch3.csv; its label columns
-  can be blank). The worked examples come from the labeled files.
-score
-  Scores the cross-validation predictions like `baselines.py cv`: precision, recall and F1
-  per signal with cluster-bootstrap CIs, in the same layout as cv_results.csv.
+Options :
+    -run and score : --model (default gemma3:12b), --prompt v1 or v2 (default v1), --shots (default 0 6),
+    --folds (default 5), --seed (default 2026)
+    -run : --codebook (default codebook.md), --test SHEET.csv, --limit N (quick test), --num-ctx (default 8192),
+    --max-example-words (default 300), --host (default http://localhost:11434)
+    -score : --boot (default 1000)
+    Run with --help for the full list.
 
-The model is given the "What you label" and "The three signals" sections of codebook.md and
-answers in JSON: for each signal, the exact phrase from the text and a 0/1 label. Temperature
-is 0 and the seed is fixed. As in the dictionary, trans = 1 sets LGBTQ = 1 (the model's own
-answer is kept in the raw_ columns).
+What This Script Does :
+1) run (cross-validation) : splits the labeled bios into the same grouped folds as baselines.py cv and has the model label every bio
+    -same label files, --folds and --seed give the same folds
+    -in the k-shot setting, the k worked examples come only from the other folds, never from the bio's own fold
 
---prompt v2 adds a short reminder of four codebook rules the v1 prompt got wrong most often on
-batches 1 and 2 (gender in a welcome list, gender identity as a concern, acronym alone, and
-affordability without a reduced fee). Its files and results are named with "-v2", so v1 and v2
-runs never mix.
+2) run --test SHEET.csv (held-out batch) : labels the bios in SHEET.csv instead (ex: labeling_sheet_batch3.csv)
+    -its label columns can be blank; the worked examples come from the labeled files
 
-Predictions are saved as each bio finishes. If a run stops, start it again with the same
-arguments and it picks up where it left off.
+3) score : scores the cross-validation predictions like baselines.py cv
+    -precision, recall and F1 per signal with cluster-bootstrap CIs, in the same layout as cv_results.csv
+
+Prompt :
+    -the model gets the "What you label" and "The three signals" sections of codebook.md and answers in JSON
+    (for each signal, the exact phrase from the text and a 0/1 label)
+    -temperature 0 and a fixed seed; trans = 1 sets LGBTQ = 1 (the model's own answer is kept in the raw_ columns)
+    -v2 adds a short reminder of 4 codebook rules v1 got wrong most often on batches 1 and 2 (gender in a welcome
+    list, gender identity as a concern, acronym alone, affordability without a reduced fee)
+    -v2 files and results are named with "-v2", so v1 and v2 runs never mix
+
+Note : predictions are saved as each bio finishes, so if a run stops, run it again with the same arguments and it
+picks up where it left off
 """
 
 import argparse

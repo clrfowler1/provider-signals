@@ -1,19 +1,19 @@
 """Draw the held-out test batch : a stratified sample with known weights.
 
-Usage:
-    python sample_heldout.py PROFILES.csv OUT_DIR --exclude LABELED.csv [LABELED2.csv ...]
-                             [--n-per-stratum 50] [--text all] [--min-words 20]
-                             [--seed 2028] [--name labeling_sheet_batch3]
+Usage (from the repo folder) :
+    python scripts/sample_heldout.py ~/nlp-data/parsed/profiles.csv ~/nlp-data/parsed --exclude ~/nlp-data/parsed/labeled.csv ~/nlp-data/parsed/labeled_batch2.csv
 
-What This Script Does:
+Options : --n-per-stratum (default 50), --text bio or all (default all), --min-words (default 20), --seed (default 2028),
+--name (default labeling_sheet_batch3). Run with --help for the full list.
 
+What This Script Does :
 1) Reads profiles.csv and keeps the bios with at least --min-words words
 
 2) Drops every bio that has already been labeled in a previous batch and any bio that shares text with another bio/group
 
-3) Sorts the remaining bios into one of the following stratum : 
+3) Sorts the remaining bios into one of the following stratum :
     1. dict_hit = the frozen dictionary flags at least one signal
-    2. tag_no_dict = no dictionary hit, but provider checked an LGBTQ/trans-specific checkbox or 
+    2. tag_no_dict = no dictionary hit, but provider checked an LGBTQ/trans-specific checkbox or
     listed sliding scale in their fee section
     3. rest = bios that don't fit into above categorizations
 
