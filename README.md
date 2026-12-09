@@ -126,7 +126,7 @@ The tests run without the data. They use short made-up texts and labels to check
   - `make_figures.py`: draws the report figures
 - [demo](demo): a Flask app that labels a typed bio live with the dictionary and TF-IDF
 - [notebooks](notebooks): the Colab notebooks for the LLM and DistilBERT runs
-  - [runs](notebooks/runs): each run's prompt, settings and hashes, with a log of the LLM prompt versions and results (no bio text)
+  - [runs](notebooks/runs): each run's settings and hashes, with a log of the LLM, DistilBERT and feature-importance runs and their results
 - [report](report): the final report (`report.tex`, `report.pdf`), its references, figures and ACL 2020 style files, and `build.sh` to rebuild the PDF
 - [tests](tests): unit tests for the dictionary, folds, scoring functions and term matching
 - `codebook.md`: the labeling rules for the three signals, with examples and a dated revision log. The LLM prompt is built from its "What you label" and "The three signals" sections.
