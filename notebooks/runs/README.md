@@ -1,4 +1,4 @@
-# Run log
+# Run Log
 
 Settings, results and readings for the runs of the LLM (`scripts/llm_baseline.py`), DistilBERT (`scripts/bert_baseline.py`) and the feature-importance check (`scripts/feature_importance.py`).
 
@@ -21,7 +21,7 @@ Runs of `scripts/llm_baseline.py` on a free Colab T4 GPU through Ollama, using `
 
 **Settings.** Zero-shot and 6-shot. The 6 worked examples for each fold come from the other folds only: 1 trans positive, 1 LGBTQ-only positive, 1 sliding-scale positive and 3 bios negative on all three, all at most 300 words.
 
-**Results on batches 1 and 2** (300 bios; F1 with 95% cluster-bootstrap CI; scored against the labels after the November 25 audit):
+**Results on Batches 1 and 2** (300 bios; F1 with 95% cluster-bootstrap CI; scored against the labels after the November 25 audit):
 
 | Setting | LGBTQ | Trans | Sliding | Macro |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@ Runs of `scripts/llm_baseline.py` on a free Colab T4 GPU through Ollama, using `
 
 Against the labels before the audit, macro F1 was 0.92 (0-shot) and 0.89 (6-shot). The worked examples did not help.
 
-**Error analysis (0-shot, before the audit).** Of the model's 32 errors, 28 were 15 trans misses and 13 sliding-scale false positives. Of these 28:
+**Error Analysis (0-shot, before the audit).** Of the model's 32 errors, 28 were 15 trans misses and 13 sliding-scale false positives. Of these 28:
 
 - 17 fell on two codebook rules: gender named in a welcome or diversity list (8 trans misses) and promises of affordability with no reduced fee (9 sliding false positives). On both, the model's answer matches the version 1 codebook, which version 2 reversed.
 - 6 were plain misses: gender identity as a concern treated (4 trans) and a free consultation read as a sliding scale (2 sliding).
@@ -105,7 +105,7 @@ The same 5 grouped folds as `baselines.py cv` (fold seed 2026). 13 of the 300 bi
 
 Single-seed macro F1 was 0.888 (seed 2026), 0.893 (2027) and 0.867 (2028); the three-seed average (0.897) beat each. Sliding-scale recall (0.78) was the lowest of any model.
 
-### Batch 3, held-out test (December 8, 2026)
+### Batch 3, Held-Out Test (December 8, 2026)
 
 **Run.** Trained once on all 300 development bios and run once on the 150 batch 3 bios. 19 bios were truncated (13 in training, 6 in batch 3). The run took 1.9 minutes; the record is `bert_distilbert-base-uncased_test_run_info.json`.
 
@@ -124,7 +124,7 @@ Counting the 150 sampled bios equally, macro F1 is 0.87.
 
 **Reading.** Macro F1 fell from 0.90 in cross-validation to 0.87 on the batch 3 sample and 0.80 weighted to the pool: the same direction as the LLM, but milder. Fee wording is the weak spot. Only 6 batch 3 bios were truncated, so truncation does not explain it; 68 development positives may be too few to learn short, varied fee wording.
 
-## Feature importance (December 8, 2026)
+## Feature Importance (December 8, 2026)
 
 **Run.** `scripts/feature_importance.py`, run locally at commit `2c2c124`; the record is `feature_importance_run_info.json`. The same TF-IDF + L1 logistic regression that `score_heldout.py` scores on batch 3 (seed 2026), refit once on all 300 development bios, with a vocabulary of 10,516 terms. A kept term is covered if at least half of its occurrences fall inside a dictionary match for the same signal; for LGBTQ, trans patterns count too. Only terms found in at least 3 provider groups go in the report's table.
 
